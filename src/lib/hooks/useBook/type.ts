@@ -67,6 +67,11 @@ export interface BookCover {
     available: boolean;
     content: string | null;
     mime: string | null;
+    /**
+     * `updated_at` du livre au moment de la mise en cache. Absent des
+     * enregistrements anterieurs, qui sont donc recharges une fois.
+     */
+    stamp?: string;
 }
 
 /** Disponibilite reelle du contenu d'un livre sur le serveur. */

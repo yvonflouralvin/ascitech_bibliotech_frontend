@@ -84,26 +84,36 @@ const useBookPage = () => {
      * pas relancer la requete a chaque affichage de la vignette.
      */
     const getCover = useCallback(
-        async (bookId: string, width: number = COVER_THUMBNAIL_WIDTH): Promise<BookCover | undefined> => {
+        async (
+            bookId: string,
+            width: number = COVER_THUMBNAIL_WIDTH,
+            stamp?: string,
+        ): Promise<BookCover | undefined> => {
             const key = width ? `${bookId}:w${width}` : bookId;
 
+            let cached: BookCover | undefined;
             try {
-                const cached = await getStoredCover(key);
-                if (cached) return cached;
+                cached = await getStoredCover(key);
             } catch (e) {
                 console.error("Lecture du cache de couvertures impossible :", e);
             }
+            // Le cache n'est valable que pour la version du livre qui l'a
+            // produit : une page de garde ajoutee dans l'administration change
+            // `updated_at`, et l'ancienne couverture generee doit disparaitre.
+            if (cached && (!stamp || cached.stamp === stamp)) return cached;
 
             try {
                 const response = await api(cookies).get(`/books/${bookId}/cover/`, {
                     params: width ? { width } : undefined,
                 });
-                const cover: BookCover = { ...response.data, id: key, book: bookId };
+                const cover: BookCover = { ...response.data, id: key, book: bookId, stamp };
                 await storeCover(cover).catch((e) =>
                     console.error("Mise en cache de la couverture :", e),
                 );
                 return cover;
             } catch (e) {
+                // Hors connexion : mieux vaut l'ancienne couverture que rien.
+                if (cached) return cached;
                 console.error(`Couverture du livre ${bookId} indisponible :`, e);
                 return undefined;
             }
