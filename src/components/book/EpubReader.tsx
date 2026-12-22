@@ -7,6 +7,7 @@ import { AlertCircleIcon, MinusIcon, PlusIcon, XIcon } from 'lucide-react';
 
 import IconButton from '@/components/ui/IconButton';
 import Spinner from '@/components/ui/Spinner';
+import { useReadingTracker } from '@/lib/activity';
 import useTheme from '@/lib/hooks/useTheme';
 import { Book } from '@/lib/hooks/useBook/type';
 
@@ -48,6 +49,15 @@ export default function EpubReader({ book, onClose }: EpubReaderProps) {
     const [ready, setReady] = useState(false);
     const [fontIndex, setFontIndex] = useState(DEFAULT_FONT_INDEX);
     const [label, setLabel] = useState<string>('');
+    const [progress, setProgress] = useState<number | undefined>(undefined);
+
+    // Temps de lecture : chaque CFI distinct compte comme une page vue.
+    useReadingTracker(
+        book.book_file_path ? book.id : null,
+        undefined,
+        progress,
+        typeof location === 'string' && location ? location : undefined,
+    );
 
     // Conserve le rendu epub.js pour reappliquer la typographie a la volee.
     const renditionRef = useRef<any>(null);
@@ -82,6 +92,13 @@ export default function EpubReader({ book, onClose }: EpubReaderProps) {
     const handleLocationChanged = useCallback(
         (epubcfi: string) => {
             setLocation(epubcfi);
+            // Pourcentage connu seulement si epub.js a calcule les positions du livre.
+            try {
+                const percentage = renditionRef.current?.currentLocation?.()?.start?.percentage;
+                if (typeof percentage === 'number' && percentage > 0) setProgress(percentage);
+            } catch (e) {
+                // Progression indisponible : seul le temps est compte.
+            }
             try {
                 localStorage.setItem(locationKey(book.id), epubcfi);
             } catch (e) {
