@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import Spinner from '@/components/ui/Spinner';
 import useAuthentification from '@/lib/hooks/authentification';
+import { useActivityTracker } from '@/lib/activity';
 
 /** Routes affichables sans session valide. */
 const PUBLIC_PATHS = ['/login', '/logout'];
@@ -16,8 +17,12 @@ const PUBLIC_PATHS = ['/login', '/logout'];
 export default function AuthWrapper({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { isAuthenticated, isAuthChecked } = useAuthentification({ redirect: true });
+    const isPublic = PUBLIC_PATHS.includes(pathname);
 
-    if (PUBLIC_PATHS.includes(pathname)) {
+    // Temps passe dans l'application, uniquement pour une session valide.
+    useActivityTracker(isAuthChecked && isAuthenticated && !isPublic);
+
+    if (isPublic) {
         return <>{children}</>;
     }
 

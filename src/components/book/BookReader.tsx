@@ -16,6 +16,7 @@ import {
 
 import IconButton from '@/components/ui/IconButton';
 import Spinner from '@/components/ui/Spinner';
+import { useReadingTracker } from '@/lib/activity';
 import { Book, BookPage } from '@/lib/hooks/useBook/type';
 import { toDataUrl } from '@/lib/hooks/useBookPage';
 import cn from '@/lib/ui/cn';
@@ -70,6 +71,9 @@ export default function BookReader({
     const [fitWidth, setFitWidth] = useState(false);
     const [chromeVisible, setChromeVisible] = useState(true);
     const [zoom, setZoom] = useState(MIN_ZOOM);
+
+    // Temps de lecture : session ouverte tant que le lecteur est monte.
+    useReadingTracker(book.id, page, page / totalPages);
 
     // Evite qu'une reponse tardive n'ecrase la page affichee apres un changement rapide.
     const requestRef = useRef(0);
