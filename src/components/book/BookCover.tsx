@@ -101,6 +101,8 @@ export function GeneratedCover({ book, compact }: GeneratedCoverProps) {
 export type GetCover = (
     bookId: string,
     width?: number,
+    /** `updated_at` du livre : une valeur differente invalide le cache. */
+    stamp?: string,
 ) => Promise<{ content: string | null; mime: string | null } | undefined>;
 
 interface BookCoverProps {
@@ -129,7 +131,12 @@ export default function BookCover({
 }: BookCoverProps) {
     const { ref, inView } = useInView<HTMLDivElement>();
     const [source, setSource] = useState<string | undefined>(undefined);
-    const [settled, setSettled] = useState(false);
+    // Version du livre pour laquelle la couverture est chargee. Quand le
+    // catalogue rapporte un nouveau `updated_at` (page de garde ajoutee ou
+    // remplacee dans l'administration), la couverture est rechargee.
+    const version = `${book.id}:${book.updated_at ?? ''}`;
+    const [settledFor, setSettledFor] = useState<string | null>(null);
+    const settled = settledFor === version;
 
     const shouldLoad = eager || inView;
 
@@ -137,22 +144,22 @@ export default function BookCover({
         if (!shouldLoad || settled) return;
         let cancelled = false;
 
-        // Le serveur decide : `available: false` (champ « page de couverture »
-        // regle sur 0 dans l'administration) donne une couverture generee.
-        getCover(book.id, width)
+        // Le serveur decide : page de garde envoyee dans l'administration,
+        // sinon page du livre, sinon `available: false` -> couverture generee.
+        getCover(book.id, width, book.updated_at)
             .then((cover) => {
                 if (cancelled) return;
                 setSource(toDataUrl(cover?.content, cover?.mime));
             })
             .catch(() => undefined)
             .finally(() => {
-                if (!cancelled) setSettled(true);
+                if (!cancelled) setSettledFor(version);
             });
 
         return () => {
             cancelled = true;
         };
-    }, [shouldLoad, settled, book.id, getCover, width]);
+    }, [shouldLoad, settled, version, book.id, book.updated_at, getCover, width]);
 
     const content = useMemo(() => {
         if (!settled) {
