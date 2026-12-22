@@ -5,7 +5,7 @@ WORKDIR /app
 # ========= DEPS =========
 FROM base AS deps
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+RUN yarn install --frozen-lockfile --network-timeout 600000
 
 # ========= DEVELOPMENT =========
 FROM base AS development
