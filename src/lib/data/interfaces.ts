@@ -19,4 +19,6 @@ export interface Event {
 export interface LoginForm {
     email: string;
     password: string;
+    /** Code de l'etablissement, demande seulement si l'email existe dans plusieurs organisations. */
+    organization?: string;
 }
