@@ -1,8 +1,17 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircleIcon, BookOpenIcon, EyeIcon, EyeOffIcon, LockIcon, MailIcon } from 'lucide-react';
+import {
+    AlertCircleIcon,
+    BookOpenIcon,
+    BuildingIcon,
+    EyeIcon,
+    EyeOffIcon,
+    InfoIcon,
+    LockIcon,
+    MailIcon,
+} from 'lucide-react';
 
 import Button from '@/components/ui/Button';
 import ThemeToggle from '@/components/ui/ThemeToggle';
@@ -15,14 +24,44 @@ const HIGHLIGHTS = [
     'Reprenez votre lecture page après page',
 ];
 
+/** Dernier code d'etablissement saisi, pour le pre-remplir s'il est redemande. */
+const ORGANIZATION_STORAGE_KEY = 'bibliotech.organization';
+
+function readStoredOrganization(): string {
+    try {
+        return localStorage.getItem(ORGANIZATION_STORAGE_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+function storeOrganization(code: string) {
+    try {
+        localStorage.setItem(ORGANIZATION_STORAGE_KEY, code);
+    } catch {
+        // Stockage indisponible (navigation privee) : sans consequence.
+    }
+}
+
 export default function Login() {
-    const { login } = useAuthentification({ redirect: false });
+    const { login, organizationRequiredMessage } = useAuthentification({ redirect: false });
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | undefined>(undefined);
+
+    // Le code d'etablissement n'est demande que si le serveur le reclame
+    // (email present dans plusieurs organisations).
+    const [needsOrganization, setNeedsOrganization] = useState(false);
+    const [organization, setOrganization] = useState('');
+    const [organizationNotice, setOrganizationNotice] = useState<string | undefined>(undefined);
+    const organizationInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (needsOrganization) organizationInputRef.current?.focus();
+    }, [needsOrganization]);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -33,15 +72,41 @@ export default function Login() {
             return;
         }
 
+        const code = needsOrganization ? organization.trim() : '';
+        if (needsOrganization && !code) {
+            setError('Renseignez le code de votre établissement.');
+            organizationInputRef.current?.focus();
+            return;
+        }
+
         setIsSubmitting(true);
         try {
-            await login({ email: email.trim(), password });
+            await login({ email: email.trim(), password, organization: code || undefined });
+            if (code) storeOrganization(code);
             // Rechargement complet : l'etat local repart d'une session propre.
             window.location.href = '/';
         } catch (e: any) {
+            const notice = organizationRequiredMessage(e);
+            if (notice) {
+                setOrganizationNotice(notice);
+                if (!needsOrganization) {
+                    setOrganization((current) => current || readStoredOrganization());
+                    setNeedsOrganization(true);
+                } else {
+                    organizationInputRef.current?.focus();
+                }
+                setIsSubmitting(false);
+                return;
+            }
+
             const status = e?.response?.status;
-            if (status === 401) setError('Email ou mot de passe incorrect.');
-            else if (status === undefined) setError('Serveur injoignable. Vérifiez votre connexion.');
+            if (status === 401) {
+                setError(
+                    needsOrganization
+                        ? 'Email, mot de passe ou code d’établissement incorrect.'
+                        : 'Email ou mot de passe incorrect.',
+                );
+            } else if (status === undefined) setError('Serveur injoignable. Vérifiez votre connexion.');
             else setError('Connexion impossible pour le moment. Réessayez.');
             setIsSubmitting(false);
         }
@@ -175,6 +240,44 @@ export default function Login() {
                                     {showPassword ? <EyeOffIcon size={17} /> : <EyeIcon size={17} />}
                                 </button>
                             </div>
+
+                            <AnimatePresence initial={false}>
+                                {needsOrganization && (
+                                    <motion.div
+                                        initial={{ opacity: 0, height: 0 }}
+                                        animate={{ opacity: 1, height: 'auto' }}
+                                        exit={{ opacity: 0, height: 0 }}
+                                        transition={{ duration: 0.22 }}
+                                        className="space-y-3.5 overflow-hidden"
+                                    >
+                                        {organizationNotice && (
+                                            <p className="flex items-start gap-2 rounded-xl bg-primary-soft px-3.5 py-2.5 text-[12px] text-primary">
+                                                <InfoIcon size={14} className="mt-0.5 shrink-0" />
+                                                {organizationNotice}
+                                            </p>
+                                        )}
+                                        <div className="relative">
+                                            <BuildingIcon
+                                                size={17}
+                                                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle"
+                                            />
+                                            <input
+                                                ref={organizationInputRef}
+                                                type="text"
+                                                autoComplete="organization"
+                                                autoCapitalize="none"
+                                                autoCorrect="off"
+                                                spellCheck={false}
+                                                value={organization}
+                                                onChange={(event) => setOrganization(event.target.value)}
+                                                placeholder="Code de l’établissement"
+                                                aria-label="Code de l’établissement"
+                                                className={inputClass}
+                                            />
+                                        </div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
 
                             <AnimatePresence>
                                 {error && (

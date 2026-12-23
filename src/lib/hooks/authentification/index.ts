@@ -68,7 +68,13 @@ const useAuthentification = (props?: UseAuthentificationProps) => {
         checkAuthentification();
     }, [checkAuthentification]);
 
-    return { login, logout, isAuthenticated, isAuthChecked };
+    return {
+        login,
+        logout,
+        isAuthenticated,
+        isAuthChecked,
+        organizationRequiredMessage: functions.organizationRequiredMessage,
+    };
 };
 
 export default useAuthentification;
